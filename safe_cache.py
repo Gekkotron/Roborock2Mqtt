@@ -38,6 +38,12 @@ def _prune(value, path: str):
                 kept[key] = pruned
         return kept
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        if not _extras_picklable(value):
+            plain = _plain_data(value)
+            if plain is None:
+                log.warning("Not caching %s: it holds a live connection", path)
+                return _DROP
+            value = plain
         kept = copy.copy(value)
         for field in dataclasses.fields(value):
             pruned = _prune(getattr(value, field.name), f"{path}.{field.name}")
@@ -48,6 +54,26 @@ def _prune(value, path: str):
 
 
 _DROP = object()
+
+
+def _extras_picklable(value) -> bool:
+    """ whether the attributes that are not dataclass fields (a trait's channel...) pickle """
+    names = {field.name for field in dataclasses.fields(value)}
+    return _picklable({k: v for k, v in vars(value).items() if k not in names})
+
+
+def _plain_data(value):
+    """ a live trait (NetworkInfoTrait...) as the data class it extends (NetworkInfo...), or None """
+    for cls in type(value).__mro__[1:]:
+        if not dataclasses.is_dataclass(cls):
+            continue
+        try:
+            plain = cls(**{f.name: getattr(value, f.name) for f in dataclasses.fields(cls) if f.init})
+        except Exception:
+            continue
+        if _extras_picklable(plain):
+            return plain
+    return None
 
 
 def dumps(data) -> bytes:
