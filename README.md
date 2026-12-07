@@ -103,3 +103,57 @@ Availability is `roborock/alive` (`1` / `0`, retained). The `info` result on `ro
 - **`No such command 'roborockvacuum'`** — your vacuum is a different vendor. Set `MIIO_DEVICE` in `.env` to one of: `dreamevacuum`, `viomivacuum`, `g1vacuum`, ...
 - **`TypeError: argument of type 'bool' is not iterable`** — `click` 8.2+ is incompatible with `python-miio` 0.5.12. `requirements.txt` already pins `click<8.2`; rebuild with `docker compose build --no-cache`.
 - **Cannot reach the vacuum** — make sure the container can reach `VACUUM_IP`. The compose file uses `network_mode: host` for that reason.
+
+## Roborock app vacuums (Qrevo...)
+
+Robots paired in the Roborock app (not Mi Home) cannot be reached with `python-miio`. With `BACKEND=roborock` the bridge talks to the Roborock cloud through `python-roborock` and publishes Home Assistant MQTT discovery for the vacuum, one "Clean <room>" button per room, and the map as an image. Only V1-protocol vacuums are supported. The default `BACKEND=miio` is unchanged.
+
+### Log in (once)
+
+The bridge never stores your password. Log in with an e-mail code; the account data is saved in `$DATA_DIR/user_data.json` (mode 600):
+
+```bash
+docker compose run --rm roborock-qrevo python login.py you@example.com
+```
+
+Roborock e-mails you a code and the command asks for it. Locally: `DATA_DIR=./data-qrevo python login.py you@example.com`. `DATA_DIR` also holds a cache of the home data and the device key, so restarts do not hit the cloud.
+
+### Configuration
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `BACKEND` | yes | `miio` | Set to `roborock` |
+| `ROBOROCK_EMAIL` | yes | — | The account used at login |
+| `ROBOROCK_DEVICE` | no | the only vacuum | Robot name (as in the app) or DUID, when the account has several |
+| `DATA_DIR` | no | `/data` | `user_data.json` and the cache (a volume) |
+| `BROKER_*`, `TOPIC_PREFIX`, `HA_DISCOVERY_PREFIX`, `LOG_LEVEL` | no | as above | Discovery is always on with this backend |
+| `HA_STATUS_INTERVAL` | no | `30` | Status poll (s) |
+| `MAP_INTERVAL` | no | `300` | Map poll while idle (s) |
+| `MAP_INTERVAL_ACTIVE` | no | `15` | Map poll while cleaning or returning (s) |
+
+`VACUUM_IP` and `VACUUM_TOKEN` are not needed.
+
+### MQTT topics
+
+Prefixed by `TOPIC_PREFIX`. The device id is `roborock_<duid>`.
+
+| Topic | Direction | Payload |
+| --- | --- | --- |
+| `<p>/ha/state` | out, retained | JSON `state`, `battery_level`, `fan_speed`, `error_code` |
+| `<p>/ha/command` | in | `start`, `pause`, `stop`, `return_to_base`, `locate` |
+| `<p>/ha/fan_speed/set` | in | A fan speed name from the vacuum's `fan_speed_list` |
+| `<p>/ha/room/<n>/press` | in | `PRESS`: clean room (segment) `<n>` |
+| `<p>/ha/map` | out, retained | PNG bytes, published only when the map changes |
+| `<p>/alive` | out, retained | `1` when running, `0` on disconnect (LWT) |
+
+After a command the state is refreshed immediately and again 5 s later. A room deleted in the app keeps its button until you remove the retained discovery topic.
+
+### Two robots: S5 (miio) and Qrevo (app)
+
+Run one container per robot, each with its own env file and prefix:
+
+1. `.env` stays as it is for the S5 (`BACKEND` unset, `TOPIC_PREFIX=roborock`).
+2. Create `.env.qrevo` with `BACKEND=roborock`, `ROBOROCK_EMAIL`, the `BROKER_*` values and a different `TOPIC_PREFIX` (for example `roborock_qrevo`).
+3. Uncomment the `roborock-qrevo` service in `docker-compose.yml` (`env_file: .env.qrevo`, volume `./data-qrevo:/data`; the folder must be writable by uid 1000).
+4. Log in once (command above), then `docker compose up -d --build`.
+

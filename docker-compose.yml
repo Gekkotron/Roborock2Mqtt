@@ -6,3 +6,15 @@ services:
     restart: unless-stopped
     env_file: .env
     network_mode: host
+
+  # Roborock-app vacuum (Qrevo...), see "Roborock app vacuums" in the README.
+  # Copy .env.example to .env.qrevo, set BACKEND=roborock, then uncomment.
+  # roborock-qrevo:
+  #   build: .
+  #   image: roborock-mqtt:latest
+  #   container_name: roborock-qrevo
+  #   restart: unless-stopped
+  #   env_file: .env.qrevo
+  #   volumes:
+  #     - ./data-qrevo:/data
+  #   network_mode: host

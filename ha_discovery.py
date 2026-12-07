@@ -9,11 +9,11 @@ Pure functions only (no MQTT, no subprocess) so they can be unit tested:
 import json
 import re
 
-# miio vacuum state codes -> HA vacuum state; anything unlisted is idle
+# vacuum state codes (miio and python-roborock) -> HA vacuum state; anything unlisted is idle
 _STATES = {
-    **dict.fromkeys((5, 11, 16, 17, 18), "cleaning"),
-    **dict.fromkeys((6, 15), "returning"),
-    **dict.fromkeys((8, 100), "docked"),
+    **dict.fromkeys((5, 7, 11, 16, 17, 18, 29), "cleaning"),
+    **dict.fromkeys((6, 15, 26), "returning"),
+    **dict.fromkeys((8, 22, 23, 25, 100), "docked"),
     10: "paused",
     **dict.fromkeys((9, 12), "error"),
 }
