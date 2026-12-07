@@ -58,6 +58,23 @@ class SafeDumpsTest(unittest.TestCase):
                 restored = asyncio.run(roundtrip())
         self.assertEqual(restored.device_info["duid"].trait_data, {})
 
+    def test_a_bad_cache_file_starts_fresh(self):
+        # A crash mid-save left an empty file, and the next start died on EOFError
+        for content in (b"", b"not a pickle", pickle.dumps({"not": "cache data"})):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "cache"
+                path.write_bytes(content)
+                with self.assertLogs("roborock-mqtt", level="WARNING"):
+                    loaded = asyncio.run(safe_cache.file_cache(path).get())
+                self.assertEqual(loaded, CacheData(), content)
+
+    def test_a_good_cache_file_loads(self):
+        data = CacheData(home_map_content_base64={1: "abc"})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cache"
+            path.write_bytes(pickle.dumps(data))
+            self.assertEqual(asyncio.run(safe_cache.file_cache(path).get()), data)
+
     def test_flush_never_raises(self):
         class Broken(FileCache):
             async def flush(self):

@@ -2,8 +2,9 @@
 python-roborock's FileCache, made safe to save.
 
 The library keeps some live objects (callbacks holding a connection) in its cache data, which plain
-pickle cannot save. dumps() pickles what it can and drops the rest with a warning; flush() never
-raises, since the cache only speeds up the next start.
+pickle cannot save. dumps() pickles what it can and drops the rest with a warning; loads() reads a
+bad file (empty after a crash mid-save, corrupt, or not cache data) as no cache; flush() never
+raises. The cache only speeds up the next start, so losing it is never fatal.
 """
 import copy
 import dataclasses
@@ -11,6 +12,7 @@ import logging
 import pickle
 from pathlib import Path
 
+from roborock.devices.cache import CacheData
 from roborock.devices.file_cache import FileCache
 
 log = logging.getLogger("roborock-mqtt")
@@ -25,7 +27,7 @@ def _picklable(value) -> bool:
 
 
 def _prune(value, path: str):
-    """ a copy of value without the parts pickle cannot save, two levels into dicts and dataclasses """
+    """ a copy of value without the parts pickle cannot save, walking into dicts and dataclasses """
     if _picklable(value):
         return value
     if isinstance(value, dict):
@@ -56,8 +58,21 @@ def dumps(data) -> bytes:
         return pickle.dumps(None if pruned is _DROP else pruned)
 
 
+def loads(data: bytes):
+    """ the saved cache, or None (start fresh) when the file cannot be read back """
+    try:
+        value = pickle.loads(data)
+    except Exception as err:
+        log.warning("Ignoring the saved cache, it cannot be read: %r", err)
+        return None
+    if not isinstance(value, CacheData):
+        log.warning("Ignoring the saved cache, it holds %s", type(value).__name__)
+        return None
+    return value
+
+
 def file_cache(path: Path) -> FileCache:
-    return FileCache(path, serialize_fn=dumps)
+    return FileCache(path, serialize_fn=dumps, deserialize_fn=loads)
 
 
 async def flush(cache: FileCache) -> None:
