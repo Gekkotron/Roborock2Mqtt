@@ -21,9 +21,9 @@ ENV PYTHONUNBUFFERED=1 \
 COPY --from=builder /install /usr/local
 
 WORKDIR /app
-COPY main.py ha_discovery.py ./
+COPY main.py ha_discovery.py bridge.py roborock_bridge.py roborock_discovery.py login.py ./
 
 RUN useradd --create-home --uid 1000 app
 USER app
 
-CMD ["python", "main.py"]
+CMD ["python", "bridge.py"]
