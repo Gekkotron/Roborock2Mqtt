@@ -23,7 +23,8 @@ COPY --from=builder /install /usr/local
 WORKDIR /app
 COPY main.py ha_discovery.py bridge.py roborock_bridge.py roborock_discovery.py login.py ./
 
-RUN useradd --create-home --uid 1000 app
+# /data belongs to the app user, so a fresh named volume mounted there is writable
+RUN useradd --create-home --uid 1000 app && mkdir /data && chown app:app /data
 USER app
 
 CMD ["python", "bridge.py"]
