@@ -15,9 +15,9 @@ import paho.mqtt.client as mqtt
 from dotenv import load_dotenv
 from roborock.data import UserData
 from roborock.devices.device_manager import UserParams, create_device_manager
-from roborock.devices.file_cache import FileCache
 
 import roborock_discovery as rd
+import safe_cache
 
 log = logging.getLogger("roborock-mqtt")
 
@@ -189,7 +189,7 @@ async def run() -> None:
 
     os.umask(0o077)
     user_data = UserData.from_dict(json.loads(user_data_path.read_text()))
-    cache = FileCache(data_dir / CACHE_FILE)
+    cache = safe_cache.file_cache(data_dir / CACHE_FILE)
     manager = await create_device_manager(UserParams(username=email, user_data=user_data), cache=cache)
     try:
         try:
@@ -207,7 +207,7 @@ async def run() -> None:
         bridge = Bridge(loop)
         bridge.props = device.v1_properties
         await bridge.props.rooms.refresh()
-        await cache.flush()
+        await safe_cache.flush(cache)
         bridge.connect_mqtt()
         bridge.publish_discovery(device, bridge.props.rooms.rooms or [])
 
@@ -225,7 +225,7 @@ async def run() -> None:
         bridge.client.disconnect()
     finally:
         await manager.close()
-        await cache.flush()
+        await safe_cache.flush(cache)
 
 
 def main() -> None:

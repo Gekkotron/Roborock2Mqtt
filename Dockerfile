@@ -21,7 +21,7 @@ ENV PYTHONUNBUFFERED=1 \
 COPY --from=builder /install /usr/local
 
 WORKDIR /app
-COPY main.py ha_discovery.py bridge.py roborock_bridge.py roborock_discovery.py login.py ./
+COPY main.py ha_discovery.py bridge.py roborock_bridge.py roborock_discovery.py safe_cache.py login.py ./
 
 # /data belongs to the app user, so a fresh named volume mounted there is writable
 RUN useradd --create-home --uid 1000 app && mkdir /data && chown app:app /data
