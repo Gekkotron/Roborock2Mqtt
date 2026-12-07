@@ -8,13 +8,19 @@ services:
     network_mode: host
 
   # Roborock-app vacuum (Qrevo...), see "Roborock app vacuums" in the README.
-  # cp .env.qrevo.example .env.qrevo, fill it in, then uncomment.
-  # roborock-qrevo:
-  #   build: .
-  #   image: roborock-mqtt:latest
-  #   container_name: roborock-qrevo
-  #   restart: unless-stopped
-  #   env_file: .env.qrevo
-  #   volumes:
-  #     - ./data-qrevo:/data
-  #   network_mode: host
+  # Off unless its profile is on: `docker compose --profile qrevo up -d`, or COMPOSE_PROFILES=qrevo in .env.
+  roborock-qrevo:
+    build: .
+    image: roborock-mqtt:latest
+    container_name: roborock-qrevo
+    restart: unless-stopped
+    profiles: ["qrevo"]
+    env_file:
+      - path: .env.qrevo
+        required: false
+    volumes:
+      - qrevo-data:/data
+    network_mode: host
+
+volumes:
+  qrevo-data:

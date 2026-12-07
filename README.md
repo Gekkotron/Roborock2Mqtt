@@ -116,7 +116,7 @@ The bridge never stores your password. Log in with an e-mail code; the account d
 docker compose run --rm roborock-qrevo python login.py you@example.com
 ```
 
-Roborock e-mails you a code and the command asks for it. Locally: `DATA_DIR=./data-qrevo python login.py you@example.com`. `DATA_DIR` also holds a cache of the home data and the device key, so restarts do not hit the cloud.
+Roborock e-mails you a code and the command asks for it. Locally: `DATA_DIR=./data-qrevo python login.py you@example.com`. With Docker, `DATA_DIR` is the `qrevo-data` volume. `DATA_DIR` also holds a cache of the home data and the device key, so restarts do not hit the cloud.
 
 ### Configuration
 
@@ -154,6 +154,10 @@ Run one container per robot, each with its own env file and prefix:
 
 1. `.env` stays as it is for the S5 (`BACKEND` unset, `TOPIC_PREFIX=roborock`).
 2. `cp .env.qrevo.example .env.qrevo`, then set `ROBOROCK_EMAIL` and the `BROKER_*` values. Keep a `TOPIC_PREFIX` different from the S5's (the example uses `roborock_qrevo`).
-3. Uncomment the `roborock-qrevo` service in `docker-compose.yml` (`env_file: .env.qrevo`, volume `./data-qrevo:/data`; the folder must be writable by uid 1000).
-4. Log in once (command above), then `docker compose up -d --build`.
+3. Build and log in once: `docker compose build`, then `docker compose run --rm roborock-qrevo python login.py you@example.com`. The login is kept in the `qrevo-data` volume.
+4. Start it. The `roborock-qrevo` service sits behind the `qrevo` profile, so a plain `docker compose up` still starts only the S5:
+   - `docker compose --profile qrevo up -d --build` starts both, or
+   - add `COMPOSE_PROFILES=qrevo` to `.env` so that `docker compose up -d --build` always starts both.
+
+The env file syntax with `required: false` needs Docker Compose 2.24 or later.
 
