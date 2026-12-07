@@ -153,7 +153,7 @@ After a command the state is refreshed immediately and again 5 s later. A room d
 Run one container per robot, each with its own env file and prefix:
 
 1. `.env` stays as it is for the S5 (`BACKEND` unset, `TOPIC_PREFIX=roborock`).
-2. Create `.env.qrevo` with `BACKEND=roborock`, `ROBOROCK_EMAIL`, the `BROKER_*` values and a different `TOPIC_PREFIX` (for example `roborock_qrevo`).
+2. `cp .env.qrevo.example .env.qrevo`, then set `ROBOROCK_EMAIL` and the `BROKER_*` values. Keep a `TOPIC_PREFIX` different from the S5's (the example uses `roborock_qrevo`).
 3. Uncomment the `roborock-qrevo` service in `docker-compose.yml` (`env_file: .env.qrevo`, volume `./data-qrevo:/data`; the folder must be writable by uid 1000).
 4. Log in once (command above), then `docker compose up -d --build`.
 
