@@ -8,7 +8,9 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from roborock.devices.cache import CacheData, DeviceCacheData
+from roborock.data.v1.v1_containers import NetworkInfo
+from roborock.devices.cache import CacheData, DeviceCache, DeviceCacheData
+from roborock.devices.traits.v1.network_info import NetworkInfoTrait
 from roborock.devices.file_cache import FileCache
 
 import safe_cache
@@ -42,6 +44,18 @@ class SafeDumpsTest(unittest.TestCase):
         self.assertIn("live", "\n".join(logs.output))
         # The live cache is left untouched
         self.assertIn("live", data.device_info["duid"].trait_data)
+
+    def test_a_live_trait_is_cached_as_its_plain_data(self):
+        # The library stores the NetworkInfoTrait itself (network_info = self); its connection
+        # attributes kept the whole cache from saving, live on the Qrevo
+        trait = NetworkInfoTrait("duid", DeviceCache("duid", safe_cache.file_cache(Path("/tmp/x"))))
+        trait.ip, trait.mac = "192.168.1.42", "aa:bb"
+        trait._rpc_channel = _closure()
+        data = CacheData(device_info={"duid": DeviceCacheData(network_info=trait)})
+        restored = pickle.loads(safe_cache.dumps(data)).device_info["duid"].network_info
+        self.assertIs(type(restored), NetworkInfo)
+        self.assertEqual((restored.ip, restored.mac), ("192.168.1.42", "aa:bb"))
+        self.assertIsInstance(data.device_info["duid"].network_info, NetworkInfoTrait, "live cache untouched")
 
     def test_file_cache_flushes_and_reloads(self):
         data = CacheData(device_info={"duid": DeviceCacheData(trait_data={"live": _closure()})})
