@@ -8,7 +8,7 @@ services:
     network_mode: host
 
   # Roborock-app vacuum (Qrevo...), see "Roborock app vacuums" in the README.
-  # Copy .env.example to .env.qrevo, set BACKEND=roborock, then uncomment.
+  # cp .env.qrevo.example .env.qrevo, fill it in, then uncomment.
   # roborock-qrevo:
   #   build: .
   #   image: roborock-mqtt:latest
