@@ -41,12 +41,9 @@ docker compose logs -f
 
 The container uses `network_mode: host` because miio device discovery needs LAN access.
 
-To update after pulling new code:
+To update, run `./update.sh`. It pulls the latest code (`git pull --ff-only`), rebuilds the image and restarts the S5 bridge. When `.env.qrevo` exists, it restarts the Qrevo bridge too (it turns the `qrevo` profile on for that run). Then it prints each container's status and last log lines. `./update.sh --no-pull` rebuilds from the code already checked out.
 
-```bash
-git pull
-docker compose up -d --build
-```
+geekom-updater finds `update.sh` on its own: register this folder as a project on its admin page.
 
 ## Run locally
 
