@@ -14,6 +14,7 @@ from pathlib import Path
 import paho.mqtt.client as mqtt
 from dotenv import load_dotenv
 from roborock.data import UserData
+from roborock.data.v1.v1_clean_modes import CleaningMode, get_cleaning_mode_parameters
 from roborock.devices.device_manager import UserParams, create_device_manager
 
 import roborock_discovery as rd
@@ -155,10 +156,32 @@ class Bridge:
                 return
             await self.props.command.send("set_custom_mode", [code])
         elif isinstance(kind, tuple):
-            await self.props.rooms.clean_segments([kind[1]])
+            await self.clean_room(kind[1])
         else:
             return
         self.spawn(self.refresh_after_command())
+
+    async def clean_room(self, segment: int) -> None:
+        """ clean one room as "vacuum, then mop" when the robot can, else in its current mode """
+        try:
+            await self.set_vac_then_mop(segment)
+        except Exception as err:
+            log.warning("Could not set vacuum-then-mop for room %s, cleaning in the current mode: %s", segment, err)
+        await self.props.rooms.clean_segments([segment])
+
+    async def set_vac_then_mop(self, segment: int) -> None:
+        """ the room's override vacuums fully before mopping; it applies in the global custom mode """
+        trait = self.props.customize_clean_mode
+        features = self.props.device_features
+        if not rd.vac_then_mop_supported(trait is not None, features.is_clean_then_mop_mode_supported):
+            log.info("This robot has no per-room vacuum-then-mop, cleaning room %s in the current mode", segment)
+            return
+        await trait.refresh()
+        defaults = get_cleaning_mode_parameters(CleaningMode.VAC_AND_MOP, features)[0]
+        settings = rd.vac_then_mop_settings(trait.by_segment.get(segment), defaults)
+        await trait.set_segment_clean_mode(segment, **settings)
+        await self.props.command.send("set_clean_motor_mode",
+                                      rd.custom_mode_params(features.is_clean_route_setting_supported))
 
     async def command_loop(self) -> None:
         while True:

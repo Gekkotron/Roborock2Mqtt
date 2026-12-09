@@ -145,6 +145,8 @@ Prefixed by `TOPIC_PREFIX`. The device id is `roborock_<duid>`.
 
 After a command the state is refreshed immediately and again 5 s later. A room deleted in the app keeps its button until you remove the retained discovery topic.
 
+A room button cleans that room as "vacuum, then mop" ("Aspirer puis laver"): the room is vacuumed fully before it is mopped. Before starting, the bridge saves that room's setting on the robot. It keeps the room's own suction, water and route, or uses the vacuum-and-mop defaults if the room has none. Then it switches the robot to the custom mode, because per-room settings only apply there. So after a room button press, the Roborock app shows "Personnaliser" (custom), and every room you cleaned from a button keeps "vacuum, then mop". A robot without that feature, or one that refuses the change, cleans the room in its current mode (the log says which).
+
 ### Two robots: S5 (miio) and Qrevo (app)
 
 Run one container per robot, each with its own env file and prefix:
