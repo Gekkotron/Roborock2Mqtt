@@ -7,6 +7,7 @@ Pure functions only (no MQTT, no network) so they can be unit tested:
 - command_for() / fan_speed_code(): an HA command -> the Roborock command to send
 - route(): an MQTT topic -> what the bridge should do with it
 - map_interval(): how long to wait before the next map poll
+- vac_then_mop_supported() / vac_then_mop_settings(): the "vacuum, then mop" room clean
 - choose_device(): which of the account's devices this container drives
 """
 import re
@@ -25,6 +26,11 @@ _COMMANDS = {
 _ACTIVE_STATES = ("cleaning", "returning")
 
 _ROOM_PRESS = re.compile(r"ha/room/(\d+)/press")
+
+# CleanRoutes.STANDARD: a per-room override must carry a route, firmware rejects one without it
+_STANDARD_ROUTE = 300
+# VacuumModes / WaterModes / CleanRoutes.CUSTOMIZED: the global custom mode
+_CUSTOM_FAN, _CUSTOM_WATER, _CUSTOM_ROUTE = 106, 204, 302
 
 
 def unique_id(duid):
@@ -55,6 +61,40 @@ def fan_speed_code(name, mapping):
 def map_interval(state, idle_interval, active_interval):
     """ poll the map faster while the robot is cleaning or returning """
     return active_interval if state in _ACTIVE_STATES else idle_interval
+
+
+def vac_then_mop_supported(has_trait, clean_then_mop_supported):
+    """ a room clean can be "vacuum, then mop" only with the per-room settings trait and the feature """
+    return bool(has_trait and clean_then_mop_supported)
+
+
+def custom_mode_params(route_setting_supported):
+    """ set_clean_motor_mode params for the global custom mode ("Personnaliser"), where per-room settings apply
+
+    Sent raw: python-roborock 7.40 refuses CleaningMode.CUSTOM on water-slider robots.
+    """
+    params = {"fan_power": _CUSTOM_FAN, "water_box_mode": _CUSTOM_WATER}
+    if route_setting_supported:
+        params["mop_mode"] = _CUSTOM_ROUTE
+    return [params]
+
+
+def vac_then_mop_settings(existing, defaults):
+    """ the per-room override for a "vacuum, then mop" clean
+
+    existing is the room's current override (or None): its suction, water and route are kept.
+    defaults are the vac-and-mop mode's {fan_power, water_box_mode[, mop_mode]} codes, used for what it lacks.
+    """
+    def pick(field, fallback):
+        value = getattr(existing, field, None)
+        return value if value is not None else fallback
+
+    return {
+        "fan_power": pick("fan_power", defaults["fan_power"]),
+        "water_box_mode": pick("water_box_mode", defaults["water_box_mode"]),
+        "mop_mode": pick("mop_mode", defaults.get("mop_mode", _STANDARD_ROUTE)),
+        "clean_then_mop": True,
+    }
 
 
 def _device(uid, name, model, sw_version):

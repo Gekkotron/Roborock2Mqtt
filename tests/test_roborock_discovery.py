@@ -173,5 +173,37 @@ class ChooseDeviceTest(unittest.TestCase):
             rd.choose_device([_device("Other", "d2", v1=False)], None)
 
 
+VAC_AND_MOP = {"fan_power": 102, "water_box_mode": 235, "mop_mode": 300}
+
+
+class VacThenMopTest(unittest.TestCase):
+    def test_new_room_gets_the_vac_and_mop_defaults(self):
+        self.assertEqual(rd.vac_then_mop_settings(None, VAC_AND_MOP),
+                         {"fan_power": 102, "water_box_mode": 235, "mop_mode": 300, "clean_then_mop": True})
+
+    def test_room_keeps_its_own_settings(self):
+        existing = SimpleNamespace(fan_power=104, water_box_mode=203, mop_mode=301)
+        self.assertEqual(rd.vac_then_mop_settings(existing, VAC_AND_MOP),
+                         {"fan_power": 104, "water_box_mode": 203, "mop_mode": 301, "clean_then_mop": True})
+
+    def test_missing_room_settings_fall_back_to_the_defaults(self):
+        existing = SimpleNamespace(fan_power=104, water_box_mode=None, mop_mode=None)
+        self.assertEqual(rd.vac_then_mop_settings(existing, VAC_AND_MOP),
+                         {"fan_power": 104, "water_box_mode": 235, "mop_mode": 300, "clean_then_mop": True})
+
+    def test_route_defaults_to_standard_without_a_route_setting(self):
+        settings = rd.vac_then_mop_settings(None, {"fan_power": 102, "water_box_mode": 202})
+        self.assertEqual(settings["mop_mode"], 300)
+
+    def test_supported_only_with_the_trait_and_the_feature(self):
+        self.assertTrue(rd.vac_then_mop_supported(True, True))
+        for flags in ((False, True), (True, False), (True, None)):
+            self.assertFalse(rd.vac_then_mop_supported(*flags), flags)
+
+    def test_custom_mode_params(self):
+        self.assertEqual(rd.custom_mode_params(True), [{"fan_power": 106, "water_box_mode": 204, "mop_mode": 302}])
+        self.assertEqual(rd.custom_mode_params(False), [{"fan_power": 106, "water_box_mode": 204}])
+
+
 if __name__ == "__main__":
     unittest.main()
