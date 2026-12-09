@@ -152,11 +152,37 @@ A room button cleans that room as "vacuum, then mop" ("Aspirer puis laver"): the
 Run one container per robot, each with its own env file and prefix:
 
 1. `.env` stays as it is for the S5 (`BACKEND` unset, `TOPIC_PREFIX=roborock`).
-2. `cp .env.qrevo.example .env.qrevo`, then set `ROBOROCK_EMAIL` and the `BROKER_*` values. Keep a `TOPIC_PREFIX` different from the S5's (the example uses `roborock_qrevo`).
-3. Build and log in once: `docker compose build`, then `docker compose run --rm roborock-qrevo python login.py you@example.com`. The login is kept in the `qrevo-data` volume.
-4. Start it. The `roborock-qrevo` service sits behind the `qrevo` profile, so a plain `docker compose up` still starts only the S5:
+2. `cp .env.qrevo.example .env.qrevo`, then set `ROBOROCK_EMAIL` and the `BROKER_*` values (the same as in `.env`). Keep a `TOPIC_PREFIX` different from the S5's (the example uses `roborock_qrevo`). Don't nest it under the S5's prefix (`roborock/qrevo`): the S5 bridge subscribes to `roborock/#` and would take the Qrevo's commands.
+3. If your broker has an ACL, give the new prefix its own entry (see [Broker ACL](#broker-acl) below).
+4. Build and log in once: `docker compose build`, then `docker compose run --rm roborock-qrevo python login.py you@example.com`. The login is kept in the `qrevo-data` volume.
+5. Start it. The `roborock-qrevo` service sits behind the `qrevo` profile, so a plain `docker compose up` still starts only the S5:
    - `docker compose --profile qrevo up -d --build` starts both, or
    - add `COMPOSE_PROFILES=qrevo` to `.env` so that `docker compose up -d --build` always starts both.
 
 The env file syntax with `required: false` needs Docker Compose 2.24 or later.
+
+#### Broker ACL
+
+A broker with an ACL (Mosquitto's `acl_file`) only lets each login use the topics it lists. A new `TOPIC_PREFIX` is not covered by the S5's entry, and Mosquitto drops a denied message without telling the client. The bridge then logs that it is connected and has published discovery, but nothing else gets through. The robot appears in Home Assistant or Nidoo (discovery goes under `homeassistant/`), its state stays unknown, its commands time out and its map stays empty.
+
+Worked example: the S5 uses `roborock` and the Qrevo `roborock_qrevo`. Find every line that grants `roborock/#`, for the bridge's login and for the login of whatever reads the robot (Home Assistant, Nidoo), and add the same line for the new prefix:
+
+```
+user roborock
+topic readwrite homeassistant/#
+topic readwrite roborock/#
+topic readwrite roborock_qrevo/#
+
+user nidoo
+topic readwrite roborock/#
+topic readwrite roborock_qrevo/#
+```
+
+The user names are examples: keep yours. A line before any `user` line applies to clients that connect without a login. A `pattern readwrite #` line already covers every prefix, so nothing needs adding then. Then reload the broker without restarting it:
+
+```bash
+docker compose kill -s HUP mosquitto
+```
+
+No bridge restart is needed: within `HA_STATUS_INTERVAL` the bridge publishes its state again, and its retained `alive` is sent on its next reconnect (`docker compose restart roborock-qrevo` sends it right away). Check with `mosquitto_sub -h <broker> -u <login> -P <password> -t 'roborock_qrevo/#' -v`: the state should arrive within 30 s.
 
